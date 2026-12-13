@@ -1,6 +1,4 @@
 
-import dns from "node:dns";
-
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -18,9 +16,6 @@ dotenv.config();
 
 const app = express();
 
-// MongoDB DNS configuration
-dns.setServers(["8.8.8.8", "8.8.4.4"]);
-
 app.use(cors());
 app.use(express.json());
 
@@ -32,6 +27,21 @@ app.get("/api/health", (req, res) => {
   });
 });
 
+// Database connection middleware
+app.use(async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    console.error("Database connection error:", error);
+
+    return res.status(503).json({
+      success: false,
+      message: "Database connection failed",
+    });
+  }
+});
+
 // API Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/categories", categoryRoutes);
@@ -40,19 +50,6 @@ app.use("/api/cart", cartRoutes);
 app.use("/api/wishlist", wishlistRoutes);
 app.use("/api/orders", orderRoutes);
 
-const PORT = process.env.PORT || 5000;
+console.log("WESAL Backend application initialized successfully!");
 
-const startServer = async () => {
-  try {
-    await connectDB();
-
-    app.listen(PORT, () => {
-      console.log(`WESAL Server running on port ${PORT}`);
-    });
-  } catch (error) {
-    console.error("Failed to start WESAL server:", error);
-    process.exit(1);
-  }
-};
-
-startServer();
+export default app;

@@ -1,39 +1,40 @@
 
 import mongoose from "mongoose";
-import dns from "node:dns";
+
+let cachedConnection: Promise<typeof mongoose> | null = null;
 
 const connectDB = async (): Promise<void> => {
-  try {
-    console.log("Configuring DNS...");
+  if (mongoose.connection.readyState === 1) {
+    return;
+  }
 
-    dns.setServers(["8.8.8.8", "8.8.4.4"]);
-
-    console.log("Checking MongoDB DNS...");
-
-    const records = await dns.promises.resolveSrv(
-      "_mongodb._tcp.cluster0.lff2rbx.mongodb.net"
-    );
-
-    console.log("MongoDB DNS records found:", records.length);
-
+  if (!cachedConnection) {
     const mongoURI = process.env.MONGO_URI;
 
     if (!mongoURI) {
-      throw new Error("MONGO_URI is missing in environment variables");
+      throw new Error(
+        "MONGO_URI is missing in environment variables"
+      );
     }
 
     console.log("Connecting to MongoDB...");
 
-    await mongoose.connect(mongoURI, {
-      dbName: "wesal",
-      serverSelectionTimeoutMS: 15000,
-    });
-
-    console.log("MongoDB connected successfully!");
-  } catch (error) {
-    console.error("MongoDB connection failed:", error);
-    process.exit(1);
+    cachedConnection = mongoose
+      .connect(mongoURI, {
+        dbName: "wesal",
+        serverSelectionTimeoutMS: 15000,
+      })
+      .then((connection) => {
+        console.log("MongoDB connected successfully!");
+        return connection;
+      })
+      .catch((error) => {
+        cachedConnection = null;
+        throw error;
+      });
   }
+
+  await cachedConnection;
 };
 
 export default connectDB;
